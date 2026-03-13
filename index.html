@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binance Futures Monitor</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111827;
+      --panel-2: #0f172a;
+      --border: #243041;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      margin-bottom: 14px;
+    }
+
+    .page-header h1 {
+      margin: 0 0 4px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--text);
+    }
+
+    .page-header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding: 16px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .selectors {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(110px, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .selector-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .selector-card label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    select:focus {
+      border-color: #64748b;
+    }
+
+    .meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      font-size: 14px;
+      vertical-align: middle;
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .symbol {
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .up { color: var(--accent); }
+    .down { color: var(--danger); }
+    .warn { color: var(--warn); }
+
+    .error {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-top: 16px;
+      display: none;
+    }
+
+    .toast-wrap {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .toast {
+      min-width: 220px;
+      max-width: 320px;
+      background: #111827;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-left: 4px solid var(--warn);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transform: translateY(10px);
+      animation: toast-in 0.2s ease forwards;
+    }
+
+    .toast-title {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .toast-body {
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes toast-in {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 980px) {
+      .selectors {
+        grid-template-columns: repeat(2, minmax(110px, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 12px;
+      }
+
+      .page-header h1 {
+        font-size: 22px;
+      }
+
+      .page-header p {
+        font-size: 12px;
+      }
+
+      .selectors {
+        grid-template-columns: 1fr;
+      }
+
+      thead th,
+      tbody td {
+        padding: 12px 10px;
+        font-size: 13px;
+      }
+
+      .toolbar {
+        align-items: stretch;
+      }
+
+      .meta {
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="page-header">
+      <h1>JJ RunScore Monitor</h1>
+      <p>Binance USDⓈ-M Futures · 5m Structure Monitor</p>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="selectors" id="selectors"></div>
+        <div class="meta">
+          <div class="badge">USDⓈ-M Futures</div>
+          <div class="badge">5m</div>
+          <div class="badge" id="lastUpdate">--</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Symbol</th>
+            <th>最新收盤價</th>
+            <th>BarScore</th>
+            <th>RunScore</th>
+            <th>HH20[-1]</th>
+            <th>Close vs HH20</th>
+            <th>LL20[-1]</th>
+            <th>Close vs LL20</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr>
+            <td colspan="9" style="padding:20px;color:#94a3b8;">載入中...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="error" id="errorBox"></div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    const API_BASE = "https://fapi.binance.com";
+    const INTERVAL = "5m";
+    const KLINE_LIMIT = 30;
+    const REFRESH_MS = 15_000;
+    const DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT"];
+    const SELECTOR_COUNT = 5;
+    const RUNSCORE_ALERT_THRESHOLD = 10;
+    const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
+    const TOAST_MS = 4000;
+
+    const lastUpdateEl = document.getElementById("lastUpdate");
+    const tableBodyEl = document.getElementById("tableBody");
+    const errorBoxEl = document.getElementById("errorBox");
+    const selectorsEl = document.getElementById("selectors");
+    const toastWrapEl = document.getElementById("toastWrap");
+
+    let availableSymbols = [];
+    let selectedSymbols = [...DEFAULT_SYMBOLS];
+    const alertState = new Map();
+
+    function formatNumber(value, maxDigits = 6) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return "-";
+      return num.toLocaleString("zh-TW", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: maxDigits,
+      });
+    }
+
+    function formatSigned(value, maxDigits = 3) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return "-";
+      const s = formatNumber(Math.abs(num), maxDigits);
+      return `${num >= 0 ? "+" : "-"}${s}`;
+    }
+
+    function classBySign(value) {
+      if (!Number.isFinite(value)) return "";
+      if (value > 0) return "up";
+      if (value < 0) return "down";
+      return "warn";
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function setError(message) {
+      errorBoxEl.style.display = "block";
+      errorBoxEl.textContent = message;
+    }
+
+    function clearError() {
+      errorBoxEl.style.display = "none";
+      errorBoxEl.textContent = "";
+    }
+
+    function showToast(title, body) {
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.innerHTML = `<div class="toast-title">${title}</div><div class="toast-body">${body}</div>`;
+      toastWrapEl.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(10px)";
+        setTimeout(() => toast.remove(), 250);
+      }, TOAST_MS);
+    }
+
+    function calcATR(high, low, close, period = 14) {
+      const tr = [];
+      for (let i = 0; i < high.length; i++) {
+        if (i === 0) {
+          tr.push(high[i] - low[i]);
+        } else {
+          const hl = high[i] - low[i];
+          const hc = Math.abs(high[i] - close[i - 1]);
+          const lc = Math.abs(low[i] - close[i - 1]);
+          tr.push(Math.max(hl, hc, lc));
+        }
+      }
+
+      const atr = new Array(high.length).fill(NaN);
+      if (tr.length === 0) return atr;
+      if (tr.length < period) {
+        let running = 0;
+        for (let i = 0; i < tr.length; i++) {
+          running += tr[i];
+          atr[i] = running / (i + 1);
+        }
+        return atr;
+      }
+
+      let firstAvg = 0;
+      for (let i = 0; i < period; i++) firstAvg += tr[i];
+      firstAvg /= period;
+      atr[period - 1] = firstAvg;
+
+      for (let i = period; i < tr.length; i++) {
+        atr[i] = ((atr[i - 1] * (period - 1)) + tr[i]) / period;
+      }
+
+      for (let i = 0; i < period - 1; i++) {
+        let running = 0;
+        for (let j = 0; j <= i; j++) running += tr[j];
+        atr[i] = running / (i + 1);
+      }
+
+      return atr;
+    }
+
+    function rollingMaxPrev(values, window) {
+      const out = new Array(values.length).fill(NaN);
+      for (let i = 0; i < values.length; i++) {
+        const end = i - 1;
+        const start = end - window + 1;
+        if (start < 0 || end < 0) continue;
+        let mx = -Infinity;
+        for (let j = start; j <= end; j++) mx = Math.max(mx, values[j]);
+        out[i] = mx;
+      }
+      return out;
+    }
+
+    function rollingMinPrev(values, window) {
+      const out = new Array(values.length).fill(NaN);
+      for (let i = 0; i < values.length; i++) {
+        const end = i - 1;
+        const start = end - window + 1;
+        if (start < 0 || end < 0) continue;
+        let mn = Infinity;
+        for (let j = start; j <= end; j++) mn = Math.min(mn, values[j]);
+        out[i] = mn;
+      }
+      return out;
+    }
+
+    function twoStepPts(x, t1, t2, mid = 0.5, top = 1.0) {
+      if (!Number.isFinite(x)) return 0;
+      if (x > t2) return top;
+      if (x > t1) return mid;
+      return 0;
+    }
+
+    function threeStepPts(x, t1, t2, t3, a, b, c) {
+      if (!Number.isFinite(x)) return 1.0;
+      if (x > t3) return c;
+      if (x > t2) return b;
+      if (x > t1) return a;
+      return 1.0;
+    }
+
+    function computeBarAndRunScores(bars, options = {}) {
+      const {
+        BBR_thresholds = [0.45, 0.65],
+        close_loc_thresholds = [0.5, 0.7],
+        push_thresholds = [0.5, 1.0, 1.5],
+        overlap_thresholds = [0.3, 0.5],
+      } = options;
+
+      const [bbr1, bbr2] = [...BBR_thresholds].sort((a, b) => a - b);
+      const [cl1, cl2] = [...close_loc_thresholds].sort((a, b) => a - b);
+      const [p1, p2, p3] = [...push_thresholds].sort((a, b) => a - b);
+      const [oTight, oLoose] = [...overlap_thresholds].sort((a, b) => a - b);
+
+      const open = bars.map(b => b.open);
+      const high = bars.map(b => b.high);
+      const low = bars.map(b => b.low);
+      const close = bars.map(b => b.close);
+      const atr14 = calcATR(high, low, close, 14);
+
+      const rows = [];
+      const barScores = [];
+      const dir = [];
+
+      for (let i = 0; i < bars.length; i++) {
+        const rng = high[i] - low[i];
+        const rngSafe = rng === 0 ? NaN : rng;
+
+        const bodyRatio = Number.isFinite(rngSafe) ? Math.abs(close[i] - open[i]) / rngSafe : NaN;
+        const bullCloseLoc = Number.isFinite(rngSafe) ? (close[i] - low[i]) / rngSafe : NaN;
+        const bearCloseLoc = Number.isFinite(rngSafe) ? (high[i] - close[i]) / rngSafe : NaN;
+        const push = i === 0 || !Number.isFinite(atr14[i]) || atr14[i] === 0
+          ? NaN
+          : (close[i] - close[i - 1]) / atr14[i];
+
+        const prevHigh = i > 0 ? high[i - 1] : NaN;
+        const prevLow = i > 0 ? low[i - 1] : NaN;
+        const overlapRange = i > 0
+          ? Math.max(0, Math.min(high[i], prevHigh) - Math.max(low[i], prevLow))
+          : NaN;
+        const overlapRatio = Number.isFinite(rngSafe) ? overlapRange / rngSafe : NaN;
+
+        const bodyPts = twoStepPts(bodyRatio, bbr1, bbr2, 0.5, 1.0);
+        const bullClosePts = twoStepPts(bullCloseLoc, cl1, cl2, 0.5, 1.0);
+        const bearClosePts = twoStepPts(bearCloseLoc, cl1, cl2, 0.5, 1.0);
+        const bullPushPts = threeStepPts(push, p1, p2, p3, 1.3, 1.6, 2.0);
+        const bearPushPts = threeStepPts(-push, p1, p2, p3, 1.3, 1.6, 2.0);
+        const overlapPts = !Number.isFinite(overlapRatio)
+          ? 0
+          : overlapRatio < oTight ? 1.0 : overlapRatio < oLoose ? 0.5 : 0.0;
+
+        const bullMask = close[i] > open[i];
+        const bearMask = close[i] < open[i];
+        const bullScore = (bodyPts + bullClosePts + overlapPts) * bullPushPts;
+        const bearScore = -(bodyPts + bearClosePts + overlapPts) * bearPushPts;
+
+        let score = 0.0;
+        if (bullMask) score = bullScore;
+        else if (bearMask) score = bearScore;
+
+        const safeScore = Number.isFinite(score) ? score : 0.0;
+        rows.push({ bar_score: safeScore });
+        barScores.push(safeScore);
+        dir.push(bullMask ? 1 : bearMask ? -1 : 0);
+      }
+
+      const runScore = [];
+      let cumsum = 0;
+      for (let i = 0; i < bars.length; i++) {
+        const isNewSeg = i === 0 || dir[i] === 0 || dir[i] !== dir[i - 1];
+        if (isNewSeg) cumsum = 0;
+        if (dir[i] === 0) {
+          runScore.push(0.0);
+          cumsum = 0;
+        } else {
+          cumsum += barScores[i];
+          runScore.push(cumsum);
+        }
+      }
+
+      return rows.map((row, i) => ({
+        ...row,
+        run_score: runScore[i],
+      }));
+    }
+
+    async function getFuturesUSDTSymbols() {
+      const exchangeInfo = await fetchJson(`${API_BASE}/fapi/v1/exchangeInfo`);
+      return exchangeInfo.symbols
+        .filter(s => s.status === "TRADING" && s.quoteAsset === "USDT" && s.contractType === "PERPETUAL")
+        .map(s => s.symbol)
+        .sort();
+    }
+
+    function renderSelectors() {
+      selectorsEl.innerHTML = "";
+      for (let i = 0; i < SELECTOR_COUNT; i++) {
+        const wrap = document.createElement("div");
+        wrap.className = "selector-card";
+
+        const label = document.createElement("label");
+        label.textContent = `Symbol ${i + 1}`;
+
+        const select = document.createElement("select");
+        select.dataset.index = String(i);
+
+        for (const symbol of availableSymbols) {
+          const option = document.createElement("option");
+          option.value = symbol;
+          option.textContent = symbol;
+          if (selectedSymbols[i] === symbol) option.selected = true;
+          select.appendChild(option);
+        }
+
+        select.addEventListener("change", (event) => {
+          const idx = Number(event.target.dataset.index);
+          selectedSymbols[idx] = event.target.value;
+          loadData();
+        });
+
+        wrap.appendChild(label);
+        wrap.appendChild(select);
+        selectorsEl.appendChild(wrap);
+      }
+    }
+
+    async function getKlines(symbol) {
+      const url = `${API_BASE}/fapi/v1/klines?symbol=${symbol}&interval=${INTERVAL}&limit=${KLINE_LIMIT}`;
+      const raw = await fetchJson(url);
+      return raw.map(k => ({
+        open: Number(k[1]),
+        high: Number(k[2]),
+        low: Number(k[3]),
+        close: Number(k[4]),
+      }));
+    }
+
+    function triggerRunScoreAlerts(rows) {
+      const now = Date.now();
+      for (const row of rows) {
+        const lastAlertAt = alertState.get(row.symbol) || 0;
+        const shouldAlert = Number.isFinite(row.runScore) && row.runScore > RUNSCORE_ALERT_THRESHOLD;
+        if (shouldAlert && now - lastAlertAt > ALERT_COOLDOWN_MS) {
+          alertState.set(row.symbol, now);
+          showToast(`${row.symbol} RunScore > ${RUNSCORE_ALERT_THRESHOLD}`, `目前 RunScore: ${formatNumber(row.runScore, 3)}`);
+        }
+      }
+    }
+
+    function renderRows(rows) {
+      tableBodyEl.innerHTML = rows.map((row, index) => `
+        <tr>
+          <td class="num">${index + 1}</td>
+          <td class="symbol">${row.symbol}</td>
+          <td class="num">${formatNumber(row.close, 8)}</td>
+          <td class="num ${classBySign(row.barScore)}">${formatSigned(row.barScore, 3)}</td>
+          <td class="num ${classBySign(row.runScore)}">${formatSigned(row.runScore, 3)}</td>
+          <td class="num">${formatNumber(row.hh20Prev, 8)}</td>
+          <td class="num ${classBySign(row.closeVsHh20)}">${formatSigned(row.closeVsHh20, 8)}</td>
+          <td class="num">${formatNumber(row.ll20Prev, 8)}</td>
+          <td class="num ${classBySign(row.closeVsLl20)}">${formatSigned(row.closeVsLl20, 8)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function init() {
+      try {
+        availableSymbols = await getFuturesUSDTSymbols();
+        selectedSymbols = DEFAULT_SYMBOLS.map(s => availableSymbols.includes(s) ? s : availableSymbols[0]);
+        while (selectedSymbols.length < SELECTOR_COUNT) selectedSymbols.push(availableSymbols[0]);
+        renderSelectors();
+        await loadData();
+        setInterval(loadData, REFRESH_MS);
+      } catch (error) {
+        setError(`初始化失敗：${error.message}`);
+      }
+    }
+
+    async function loadData() {
+      clearError();
+      try {
+        const rows = await Promise.all(selectedSymbols.map(async (symbol) => {
+          const bars = await getKlines(symbol);
+          const closes = bars.map(b => b.close);
+          const highs = bars.map(b => b.high);
+          const lows = bars.map(b => b.low);
+          const scoreRows = computeBarAndRunScores(bars);
+          const hh20PrevSeries = rollingMaxPrev(highs, 20);
+          const ll20PrevSeries = rollingMinPrev(lows, 20);
+          const lastIdx = bars.length - 1;
+
+          return {
+            symbol,
+            close: closes[lastIdx],
+            barScore: scoreRows[lastIdx]?.bar_score ?? NaN,
+            runScore: scoreRows[lastIdx]?.run_score ?? NaN,
+            hh20Prev: hh20PrevSeries[lastIdx],
+            closeVsHh20: closes[lastIdx] - hh20PrevSeries[lastIdx],
+            ll20Prev: ll20PrevSeries[lastIdx],
+            closeVsLl20: closes[lastIdx] - ll20PrevSeries[lastIdx],
+          };
+        }));
+
+        renderRows(rows);
+        triggerRunScoreAlerts(rows);
+        lastUpdateEl.textContent = new Date().toLocaleTimeString("zh-TW", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      } catch (error) {
+        setError(`抓取資料失敗：${error.message}`);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
